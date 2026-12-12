@@ -39,9 +39,15 @@ jobs:
         run: npm ci
 
       # The downloadable bundle is generated from public/deployment so it can never drift from the
-      # individually published templates.
+      # individually published templates. The zip is also tracked in git, and zip only adds and
+      # updates entries in an existing archive, so it is deleted first or a removed or renamed
+      # template would stay in the bundle. The final check fails the build if they still differ.
       - name: Package deployment templates
-        run: (cd public/deployment && zip -X -q -r ../osprey-deployment-templates.zip .)
+        run: |
+          rm -f public/osprey-deployment-templates.zip
+          (cd public/deployment && zip -X -q -r ../osprey-deployment-templates.zip .)
+          diff <(cd public/deployment && find . -type f | sed 's|^\./||' | sort) \
+               <(unzip -Z1 public/osprey-deployment-templates.zip | grep -v '/$' | sort)
 
       - name: Build
         run: npm run build
