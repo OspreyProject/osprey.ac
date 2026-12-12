@@ -299,6 +299,12 @@ const fmtDate = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
         let scanning = false;
         let forceNext = false;
 
+        // The normalized URL whose stored result is on screen. Only a rescan of that URL is forced
+        let storedUrl = '';
+
+        // Bumped when a scan starts, so a stored-result lookup that answers late never paints over it
+        let lookupGeneration = 0;
+
         // Set when the stream reports an error, so an empty flag list is not read as a clean verdict
         let incomplete = false;
 
@@ -573,6 +579,13 @@ const fmtDate = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
         input.addEventListener('input', function () {
             clearError();
             refreshButton();
+
+            // A stored result offers "Scan again" for its own URL only. Editing to another URL turns
+            // it back into a normal (cacheable) scan; editing back restores the forced rescan
+            if (storedUrl && !scanning) {
+                forceNext = normalizedInput() === storedUrl;
+                button.textContent = forceNext ? 'Scan again' : 'Scan';
+            }
         });
 
         form.addEventListener('submit', async function (event) {
@@ -598,6 +611,9 @@ const fmtDate = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
             clearError();
 
             scanning = true;
+
+            // A stored-result lookup still in flight is now stale: a live scan owns the grid from here
+            lookupGeneration++;
             button.disabled = true;
             button.textContent = 'Scanning';
             input.value = url;
@@ -624,6 +640,7 @@ const fmtDate = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
                 });
             } finally {
                 forceNext = false;
+                storedUrl = '';
                 endScan();
 
                 // Reset the token state and the widget for subsequent scans
@@ -679,7 +696,7 @@ const fmtDate = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
             robots.setAttribute('content', 'noindex, follow');
         }
 
-        function renderStored(data) {
+        function renderStored(data, requestedUrl) {
             const total = data.total || cards.size;
             const flaggedIds = [];
 
@@ -704,6 +721,7 @@ const fmtDate = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
             }
 
             // Offer a fresh scan of the same URL. The forced scan still requires a captcha.
+            storedUrl = requestedUrl;
             forceNext = true;
             button.textContent = 'Scan again';
         }
@@ -719,6 +737,9 @@ const fmtDate = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
             input.value = target;
             refreshButton();
 
+            const generation = lookupGeneration;
+            const requestedUrl = normalizedInput();
+
             try {
                 const response = await fetch(resultEndpoint + '?url=' + encodeURIComponent(target), {
                     headers: {'Accept': 'application/json'},
@@ -730,8 +751,15 @@ const fmtDate = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
                 const data = await response.json();
 
+                // Drop the stored result if a scan started while it loaded (it would overwrite live or
+                // fresher verdicts) or the user has since typed a different URL (it would describe a URL
+                // that is no longer in the box and arm a forced rescan for the wrong one)
+                if (generation !== lookupGeneration || scanning || normalizedInput() !== requestedUrl) {
+                    return;
+                }
+
                 if (data && data.found) {
-                    renderStored(data);
+                    renderStored(data, requestedUrl);
                 }
             } catch {
                 // A lookup failure is non-fatal: the form stays ready for a manual scan.
