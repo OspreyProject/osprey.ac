@@ -359,7 +359,7 @@ const schema = {
 
     <ul class="shots">
         {
-            shots.map(shot =>
+            shots.map((shot, index) =>
                     <li>
                         <button class="shot-trigger" type="button" data-full={shot.img.src}>
                             <Image
@@ -369,8 +369,8 @@ const schema = {
                                     widths={[450, 740, 900]}
                                     sizes="(max-width: 40rem) calc(100vw - 2.5rem), 450px"
                                     loading="eager"
-                                    fetchpriority="high"
-                                    decoding="sync"
+                                    fetchpriority={index === 0 ? 'high' : 'auto'}
+                                    decoding="async"
                             />
                         </button>
                     </li>
