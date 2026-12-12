@@ -393,7 +393,7 @@ const schema = {
                                         width={logo.width}
                                         height={48}
                                         densities={[1, 2]}
-                                        loading="eager"
+                                        loading="lazy"
                                 />
                                 <Image
                                         class="logo-dark"
@@ -403,7 +403,7 @@ const schema = {
                                         width={logo.width}
                                         height={48}
                                         densities={[1, 2]}
-                                        loading="eager"
+                                        loading="lazy"
                                 />
                             </li>
                     )
@@ -570,6 +570,23 @@ const schema = {
             return;
         }
 
+        // Both logo variants are lazy so the hidden one is never fetched; the shown one is switched to
+        // eager because the track clips horizontally, and lazy images outside the clip wait until they
+        // scroll into it
+        const loadShownLogos = () => {
+            const shown = document.documentElement.getAttribute('data-theme') === 'light' ? '.logo-light' : '.logo-dark';
+            track.querySelectorAll<HTMLImageElement>(shown).forEach(img => {
+                img.loading = 'eager';
+            });
+        };
+
+        loadShownLogos();
+
+        new MutationObserver(loadShownLogos).observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ['data-theme'],
+        });
+
         const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
         // If the user prefers reduced motion, don't want to run the marquee animation at all
@@ -614,6 +631,8 @@ const schema = {
 
                 guard += 1;
             }
+
+            loadShownLogos();
 
             track.style.setProperty('--set-width', `${setWidth}px`);
             track.style.setProperty('--marquee-duration', `${setWidth / speed}s`);
