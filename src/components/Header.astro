@@ -4,6 +4,8 @@
 
 import {Image} from 'astro:assets';
 import ospreyIcon from '../assets/osprey-icon.png';
+import {inlineScript} from '../scripts/inline';
+import {initHeader} from '../scripts/header';
 
 const links = [
     {
@@ -97,42 +99,4 @@ const links = [
     </div>
 </header>
 
-<script is:inline>
-    (function () {
-        const toggle = document.getElementById('nav-toggle');
-        const header = document.querySelector('.site-header');
-        const nav = document.getElementById('site-nav');
-
-        if (!toggle || !header || !nav) {
-            return;
-        }
-
-        function setOpen(open) {
-            header.classList.toggle('open', open);
-            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        }
-
-        toggle.addEventListener('click', function (event) {
-            event.stopPropagation();
-            setOpen(!header.classList.contains('open'));
-        });
-
-        nav.addEventListener('click', function (event) {
-            if (event.target.closest('a')) {
-                setOpen(false);
-            }
-        });
-
-        document.addEventListener('click', function (event) {
-            if (header.classList.contains('open') && !event.target.closest('.site-header')) {
-                setOpen(false);
-            }
-        });
-
-        document.addEventListener('keydown', function (event) {
-            if (event.key === 'Escape') {
-                setOpen(false);
-            }
-        });
-    })();
-</script>
+<script is:inline set:html={inlineScript(initHeader)}/>

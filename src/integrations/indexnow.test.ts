@@ -6,6 +6,7 @@
 
 import {test, beforeEach, afterEach} from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -30,6 +31,9 @@ let dist = '';
 let submissions: Submission[] = [];
 let status = 200;
 
+// Per-attempt answers, used in order before falling back to status; 'network' makes fetch throw
+let statuses: (number | 'network')[] = [];
+
 const writePage = (relative: string) => {
     const file = path.join(dist, relative, 'index.html');
     fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -50,15 +54,37 @@ const readCache = (): Record<string, string> => {
 
 // Imports the real site config from inside the temporary folder, so an integration that resolves
 // its cache from the working directory writes there instead of over the repository's cache.
-const build = async () => {
+const build = async (site?: string) => {
     process.chdir(root);
     const config = (await import(`../../astro.config.mjs?run=${Math.random()}`)).default;
     const integration = config.integrations.find((item: {name: string}) => /indexnow/i.test(item.name));
     assert.ok(integration, 'astro.config.mjs registers an IndexNow integration');
     const hooks = integration.hooks as Record<string, Hook>;
-    await hooks['astro:config:setup']({config: {site: config.site, root: pathToFileURL(root + path.sep)}, logger});
+    const configSite = site === undefined ? config.site : site || undefined;
+    await hooks['astro:config:setup']({config: {site: configSite, root: pathToFileURL(root + path.sep)}, logger});
     await hooks['astro:build:done']({dir: pathToFileURL(dist + path.sep), logger});
 };
+
+// Runs a build with retry backoff timers firing at once, so retries add no real delay
+const buildWithoutDelays = async () => {
+    const originalSetTimeout = globalThis.setTimeout;
+    const delays: number[] = [];
+
+    globalThis.setTimeout = ((callback: () => void, ms: number) => {
+        delays.push(ms);
+        callback();
+        return 0;
+    }) as unknown as typeof setTimeout;
+
+    try {
+        await build();
+    } finally {
+        globalThis.setTimeout = originalSetTimeout;
+    }
+    return delays;
+};
+
+const sha256 = (text: string) => `sha256:${crypto.createHash('sha256').update(text).digest('hex')}`;
 
 beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'osprey-indexnow-'));
@@ -70,9 +96,16 @@ beforeEach(() => {
     writePage('pricing');
     writePage('check/example.com');
 
+    statuses = [];
+
     globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
         submissions.push(JSON.parse(String(init?.body)));
-        return new Response(null, {status});
+        const next = statuses.length ? statuses.shift() : status;
+
+        if (next === 'network') {
+            throw new TypeError('fetch failed');
+        }
+        return new Response(null, {status: next as number});
     }) as typeof fetch;
 });
 
@@ -131,4 +164,62 @@ test('leaves the cache unchanged when IndexNow rejects the submission', async ()
 
     assert.equal(submissions.length, 1);
     assert.deepEqual(readCache(), {});
+});
+
+test('retries rate limits, server errors, and network failures, then saves once a retry succeeds', async () => {
+    statuses = [429, 'network'];
+    const delays = await buildWithoutDelays();
+
+    assert.equal(submissions.length, 3);
+    assert.equal(delays.length, 2);
+    assert.ok(delays[0] >= 1000 && delays[0] < 1250, `first backoff ${delays[0]}ms`);
+    assert.ok(delays[1] >= 2000 && delays[1] < 2250, `second backoff ${delays[1]}ms`);
+    assert.equal(Object.keys(readCache()).length, 3);
+});
+
+test('gives up after three failed attempts and leaves the cache unchanged', async () => {
+    status = 503;
+    await buildWithoutDelays();
+
+    assert.equal(submissions.length, 3);
+    assert.deepEqual(readCache(), {});
+});
+
+test('reads a cache in the flat format older versions wrote', async () => {
+    fs.writeFileSync(path.join(root, cacheName), JSON.stringify({
+        'https://osprey.ac/': sha256('<html></html>'),
+        'https://osprey.ac/pricing/': sha256('<html>pricing</html>'),
+    }));
+    await build();
+
+    assert.deepEqual(submissions.map(s => s.urlList), [['https://osprey.ac/check/example.com/']]);
+});
+
+for (const [name, contents] of [['unreadable', 'not json'], ['not an object', '5'], ['null', 'null']]) {
+    test(`starts from an empty cache when the cache file is ${name}`, async () => {
+        fs.writeFileSync(path.join(root, cacheName), contents);
+        await build();
+
+        assert.equal(submissions[0].urlList.length, 3);
+        assert.equal(Object.keys(readCache()).length, 3);
+    });
+}
+
+test('ignores built files other than index.html', async () => {
+    fs.writeFileSync(path.join(dist, 'robots.txt'), 'User-agent: *');
+    fs.writeFileSync(path.join(dist, 'pricing', 'page.html'), '<html></html>');
+    await build();
+
+    assert.equal(submissions[0].urlList.length, 3);
+});
+
+test('fails the build when the IndexNow key is missing', async () => {
+    delete process.env.INDEXNOW_KEY;
+    await assert.rejects(build(), /Missing IndexNow key/);
+    assert.equal(submissions.length, 0);
+});
+
+test('fails the build when the site URL is missing', async () => {
+    await assert.rejects(build(''), /Missing site URL/);
+    assert.equal(submissions.length, 0);
 });

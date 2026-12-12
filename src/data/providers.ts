@@ -61,8 +61,12 @@ export const isResultState = (value: unknown): value is string =>
 // The result strings that count as a block/flag.
 export const blockingResults = ['phishing', 'malicious', 'suspicious', 'newly_registered', 'dynamic_dns'];
 
-export const providerName = (id: string): string =>
-    providers.find(p => p.id === id)?.name ?? id;
+// The state a stored record gives one provider: its first (most severe) result when that is a known
+// state, otherwise "failed". Records come from the feed or the API, so any part may be missing or malformed.
+export const stateOf = (results: Record<string, string[]> | null | undefined, id: string): string => {
+    const values = results?.[id];
+    return values && values.length && isResultState(values[0]) ? values[0] : 'failed';
+};
 
 // Normalizes a provider name for comparison, matching the client's logic.
 export const normalizeName = (value: string): string =>
@@ -128,6 +132,16 @@ export const summarize = (flagged: FlaggedProvider[], answered?: number): Summar
     };
 };
 
+// The summary a stored record renders with: its flagging listed providers, weighed against how many
+// listed providers answered at all.
+export const summarizeResults = (results: Record<string, string[]> | null | undefined): SummaryInfo => {
+    const flagged = providers
+        .filter(p => blockingResults.includes(stateOf(results, p.id)))
+        .map(p => ({name: p.name, state: stateOf(results, p.id)}));
+    const answered = providers.filter(p => stateOf(results, p.id) !== 'failed').length;
+    return summarize(flagged, answered);
+};
+
 // The opening sentence of a result page's meta description. The record's primary verdict is
 // the most severe one across all providers, so a soft flag (suspicious, newly registered, dynamic DNS)
 // from another provider must not be counted as that verdict: "2 ... flagged it as phishing" is only
@@ -137,10 +151,7 @@ export const flagSentence = (results: Record<string, string[]> | null | undefine
                              domain: string): string => {
     // Both counts come from the listed providers, the ones the page shows as cards. The proxy also
     // runs providers this site does not list, so its own total would overstate the denominator.
-    const states = providers.map(p => {
-        const values = results?.[p.id];
-        return values && values.length && isResultState(values[0]) ? values[0] : 'failed';
-    });
+    const states = providers.map(p => stateOf(results, p.id));
 
     const flagged = states.filter(state => blockingResults.includes(state)).length;
     const opening = `${flagged} of ${providers.length} security providers flagged ${domain}`;

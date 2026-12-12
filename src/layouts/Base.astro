@@ -5,6 +5,9 @@
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import '../styles/global.css';
+import {canonicalUrl, jsonLd, siteSchema} from '../lib/seo';
+import {inlineScript} from '../scripts/inline';
+import {initBrowser, initGtag, initTheme} from '../scripts/base';
 
 interface Props {
     title: string;
@@ -21,32 +24,8 @@ const {
     robots = 'index, follow, max-image-preview:large, max-snippet:-1',
     canonicalPath,
 } = Astro.props;
-const canonical = new URL(canonicalPath ?? Astro.url.pathname, Astro.site);
+const canonical = canonicalUrl(canonicalPath, Astro.url.pathname, Astro.site);
 const ogImage = new URL('/og-image.png', Astro.site);
-
-const siteSchema = {
-    '@context': 'https://schema.org',
-    '@graph': [
-        {
-            '@type': 'WebSite',
-            '@id': 'https://osprey.ac/#website',
-            url: 'https://osprey.ac/',
-            name: 'Osprey',
-            alternateName: 'Osprey: Browser Protection',
-            publisher: {'@id': 'https://osprey.ac/#project'},
-        },
-        {
-            '@type': 'Organization',
-            '@id': 'https://osprey.ac/#project',
-            name: 'Osprey Project',
-            url: 'https://osprey.ac/',
-            logo: 'https://osprey.ac/og-image.png',
-            email: 'support@osprey.ac',
-            sameAs: ['https://github.com/OspreyProject/Osprey'],
-        },
-        ...((schema as { '@graph'?: unknown[] })?.['@graph'] ?? []),
-    ],
-};
 ---
 
 <!doctype html>
@@ -55,39 +34,7 @@ const siteSchema = {
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1"/>
 
-    <script is:inline>
-        (function () {
-            const el = document.documentElement;
-            let saved = null;
-
-            try {
-                saved = localStorage.getItem('theme');
-            } catch {
-                // ignored
-            }
-
-            const theme = saved === 'light' || saved === 'dark'
-                ? saved
-                : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
-
-            el.setAttribute('data-theme', theme);
-
-            document.addEventListener('click', function (e) {
-                if (!e.target.closest('.theme-toggle')) {
-                    return;
-                }
-
-                const next = el.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-                el.setAttribute('data-theme', next);
-
-                try {
-                    localStorage.setItem('theme', next);
-                } catch {
-                    // ignored
-                }
-            });
-        })();
-    </script>
+    <script is:inline set:html={inlineScript(initTheme)}/>
     <noscript>
         <style>html:not([data-theme]) body {
             visibility: visible;
@@ -121,61 +68,12 @@ const siteSchema = {
     <meta name="twitter:description" content={description}/>
     <meta name="twitter:image" content={ogImage}/>
 
-    <script is:inline type="application/ld+json" set:html={JSON.stringify(siteSchema).replace(/</g, '\\u003c')}/>
+    <script is:inline type="application/ld+json" set:html={jsonLd(siteSchema(schema))}/>
 
     <!-- Google tag (gtag.js), loaded lazily to keep it off the critical path -->
-    <script is:inline>
-        window.dataLayer = window.dataLayer || [];
+    <script is:inline set:html={inlineScript(initGtag)}/>
 
-        function gtag() {
-            dataLayer.push(arguments);
-        }
-
-        gtag('js', new Date());
-        gtag('config', 'G-SF2K7JR45G');
-
-        let gtagLoaded = false;
-
-        function loadGtag() {
-            if (gtagLoaded) {
-                return;
-            }
-
-            gtagLoaded = true;
-
-            const script = document.createElement('script');
-            script.async = true;
-            script.src = 'https://www.googletagmanager.com/gtag/js?id=G-SF2K7JR45G';
-            document.head.appendChild(script);
-        }
-
-        const triggers = ['scroll', 'pointerdown', 'keydown', 'touchstart'];
-
-        triggers.forEach(event =>
-            window.addEventListener(event, loadGtag, {once: true, passive: true})
-        );
-
-        if ('requestIdleCallback' in window) {
-            requestIdleCallback(loadGtag, {timeout: 6000});
-        } else {
-            setTimeout(loadGtag, 4000);
-        }
-    </script>
-
-    <script is:inline>
-        (function () {
-            const ua = navigator.userAgent;
-            let id = 'chrome';
-
-            if (/firefox|fxios/i.test(ua)) {
-                id = 'firefox';
-            } else if (/edg\//i.test(ua)) {
-                id = 'edge';
-            }
-
-            document.documentElement.setAttribute('data-browser', id);
-        })();
-    </script>
+    <script is:inline set:html={inlineScript(initBrowser)}/>
 </head>
 <body>
 <Header/>

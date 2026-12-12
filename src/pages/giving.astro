@@ -5,6 +5,8 @@
 import Base from '../layouts/Base.astro';
 import {Image} from 'astro:assets';
 import fledgling from '../assets/osprey-fledgling.png';
+import {inlineScript} from '../scripts/inline';
+import {initGiving} from '../scripts/giving';
 
 const effective = '1 October 2026';
 const title = 'Giving Pledge - Osprey: Browser Protection';
@@ -146,65 +148,5 @@ const schema = {
         </address>
     </article>
 
-    <script is:inline>
-        (function () {
-            const endpoint = 'https://console.osprey.ac/giving';
-            const total = document.getElementById('giving-total');
-            const detail = document.getElementById('giving-detail');
-
-            if (!total || !detail || !window.fetch) {
-                return;
-            }
-
-            const money = new Intl.NumberFormat('en-US', {
-                style: 'currency',
-                currency: 'USD'
-            });
-
-            function dayName(period) {
-                const parts = String(period || '').split('-');
-
-                if (parts.length !== 3) {
-                    return '';
-                }
-
-                const date = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
-
-                return date.toLocaleDateString('en-US', {
-                    month: 'long',
-                    day: 'numeric',
-                    year: 'numeric',
-                    timeZone: 'UTC'
-                });
-            }
-
-            fetch(endpoint, {
-                method: 'GET',
-                mode: 'cors',
-                credentials: 'omit'
-            })
-                .then(function (response) {
-                    if (!response.ok) {
-                        throw new Error('bad status');
-                    }
-                    return response.json();
-                })
-                .then(function (data) {
-                    const donated = Number(data.lifetime_donated_cents || 0) / 100;
-                    const grants = Number(data.grant_count || 0);
-                    total.textContent = money.format(donated);
-
-                    if (grants === 0) {
-                        detail.textContent = 'The first donation is made once the pledge begins accruing.';
-                        return;
-                    }
-
-                    detail.textContent = grants + (grants === 1 ? ' donation' : ' donations') + ' to date, the'
-                        + ' latest covering revenue through ' + dayName(data.last_period) + '.';
-                })
-                .catch(function () {
-                    detail.textContent = 'The live figure could not be loaded right now.';
-                });
-        })();
-    </script>
+    <script is:inline set:html={inlineScript(initGiving)}/>
 </Base>

@@ -81,42 +81,53 @@ const pageUrls = (outDir: string, site: string): Map<string, string> => {
 const retryDelay = (attempt: number) =>
     Math.min(RETRY_BASE_DELAY_MS * 2 ** (attempt - 1), RETRY_MAX_DELAY_MS) + Math.floor(Math.random() * 250);
 
-// Retries rate limits, server errors, and network failures; any other status fails at once
-const submitBatch = async (site: string, key: string, urlList: string[], logger: AstroIntegrationLogger): Promise<boolean> => {
-    for (let attempt = 1; attempt <= RETRY_ATTEMPTS; attempt++) {
-        let failure: string;
+// One submission attempt: true when accepted, false when refused for good (already logged), or the
+// reason for a failure worth retrying (a rate limit, a server error, or a network failure)
+const attemptSubmit = async (site: string, key: string, urlList: string[],
+                             logger: AstroIntegrationLogger): Promise<boolean | string> => {
+    try {
+        const response = await fetch(ENDPOINT, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({host: new URL(site).host, key, keyLocation: `${site}/${key}.txt`, urlList}),
+        });
 
-        try {
-            const response = await fetch(ENDPOINT, {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({host: new URL(site).host, key, keyLocation: `${site}/${key}.txt`, urlList}),
-            });
-
-            if (response.ok) {
-                return true;
-            }
-
-            if (response.status !== 429 && response.status < 500) {
-                logger.warn(`submission failed (${response.status})`);
-                return false;
-            }
-
-            failure = String(response.status);
-        } catch {
-            failure = 'network error';
+        if (response.ok) {
+            return true;
         }
 
-        if (attempt === RETRY_ATTEMPTS) {
-            logger.warn(`submission failed (${failure})`);
+        if (response.status !== 429 && response.status < 500) {
+            logger.warn(`submission failed (${response.status})`);
             return false;
         }
 
+        return String(response.status);
+    } catch {
+        return 'network error';
+    }
+};
+
+// Retries rate limits, server errors, and network failures; any other status fails at once
+const submitBatch = async (site: string, key: string, urlList: string[], logger: AstroIntegrationLogger): Promise<boolean> => {
+    for (let attempt = 1; attempt < RETRY_ATTEMPTS; attempt++) {
+        const outcome = await attemptSubmit(site, key, urlList, logger);
+
+        if (typeof outcome === 'boolean') {
+            return outcome;
+        }
+
         const delay = retryDelay(attempt);
-        logger.warn(`submission attempt ${attempt} failed (${failure}), retrying in ${delay}ms`);
+        logger.warn(`submission attempt ${attempt} failed (${outcome}), retrying in ${delay}ms`);
         await sleep(delay);
     }
 
+    const outcome = await attemptSubmit(site, key, urlList, logger);
+
+    if (typeof outcome === 'boolean') {
+        return outcome;
+    }
+
+    logger.warn(`submission failed (${outcome})`);
     return false;
 };
 
