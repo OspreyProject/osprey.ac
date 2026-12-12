@@ -132,6 +132,34 @@ export const summarize = (flagged: FlaggedProvider[], answered?: number): Summar
     };
 };
 
+// The opening sentence of a result page's meta description. The record's primary verdict is
+// the most severe one across all providers, so a soft flag (suspicious, newly registered, dynamic DNS)
+// from another provider must not be counted as that verdict: "2 ... flagged it as phishing" is only
+// written when both returned phishing. A primary this table does not know, or that no listed provider
+// returned, gets no "as" clause at all.
+export const flagSentence = (results: Record<string, string[]> | null | undefined, primary: string,
+                             total: number, domain: string): string => {
+    const states = providers.map(p => {
+        const values = results?.[p.id];
+        return values && values.length && isResultState(values[0]) ? values[0] : 'failed';
+    });
+
+    const flagged = states.filter(state => blockingResults.includes(state)).length;
+    const opening = `${flagged} of ${total} security providers flagged ${domain}`;
+
+    if (!isResultState(primary) || !blockingResults.includes(primary)) {
+        return `${opening}.`;
+    }
+
+    const matching = states.filter(state => state === primary).length;
+    const label = resultStates[primary].label.toLowerCase();
+
+    if (matching === 0) {
+        return `${opening}.`;
+    }
+    return matching === flagged ? `${opening} as ${label}.` : `${opening}, ${matching} of them as ${label}.`;
+};
+
 export interface Faq {
     q: string;
     a: string;

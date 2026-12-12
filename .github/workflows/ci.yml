@@ -35,5 +35,8 @@ jobs:
       - name: Type check
         run: npx astro check
 
+      - name: Unit tests
+        run: npm test
+
       - name: Audit
         run: npm audit --audit-level=high

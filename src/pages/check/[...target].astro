@@ -4,7 +4,7 @@
 
 import Base from '../../layouts/Base.astro';
 import CheckTool from '../../components/CheckTool.astro';
-import {providers, resultStates, blockingResults, isAuthoritative, isResultState} from '../../data/providers';
+import {providers, blockingResults, isAuthoritative, isResultState, flagSentence} from '../../data/providers';
 import {parse} from 'tldts';
 
 interface ScanResult {
@@ -195,27 +195,16 @@ export async function getStaticPaths() {
 
 const {domain, record} = Astro.props;
 
-const stateFor = (id: string): string => {
-    const values = record.results?.[id];
-    return values && values.length && isResultState(values[0]) ? values[0] : 'failed';
-};
-
-const flaggingProviders = providers
-    .filter(p => blockingResults.includes(stateFor(p.id)))
-    .map(p => p.name);
-
-const flaggedCount = flaggingProviders.length;
 // The feed is untrusted, so only a plausible provider count is accepted into the page text.
 const totalCount = Number.isInteger(record.total) && record.total > 0 && record.total <= 1000
     ? record.total
     : providers.length;
-const primaryLabel = resultStates[record.primary]?.label ?? 'Flagged';
 
 const canonicalPath = `/check/${domain}/`;
 const scannedUrl = `https://${domain}/`;
 
 const title = `Website Safety Check: Is ${domain} safe?`;
-const description = `${flaggedCount} of ${totalCount} security providers flagged ${domain} as ${primaryLabel.toLowerCase()}. `
+const description = `${flagSentence(record.results, record.primary, totalCount, domain)} `
     + `See which vendors reported it and when it was last checked.`;
 
 const schema = {
