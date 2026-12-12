@@ -10,13 +10,13 @@
     "test": "node --test src/data/providers.test.ts src/integrations/indexnow.test.ts"
   },
   "dependencies": {
-    "@astrojs/rss": "^4.0.19",
-    "@astrojs/sitemap": "^3.7.4",
-    "astro": "^7.3.2",
-    "tldts": "^6.1.86"
+    "@astrojs/rss": "^4.0.20",
+    "@astrojs/sitemap": "^3.7.8",
+    "astro": "^7.5.1",
+    "tldts": "^7.6.8"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.10",
+    "@astrojs/check": "^0.9.12",
     "typescript": "^6.0.3"
   },
   "allowScripts": {
