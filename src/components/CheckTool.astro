@@ -11,7 +11,6 @@ import {providers, groups, resultStates, blockingResults, faqs, summarize, isRes
 interface StoredResult {
     url: string;
     results: Record<string, string[]>;
-    total?: number;
     lastScanned?: number;
 }
 
@@ -42,7 +41,6 @@ const flaggedProviders = finished
 
 const answeredCount = finished ? providers.filter(p => stateFor(p.id) !== 'failed').length : 0;
 const summary = finished ? summarize(flaggedProviders, answeredCount) : null;
-const totalProviders = result?.total ?? providers.length;
 const initialUrl = finished ? result!.url : '';
 const scannedMs = Number.isFinite(result?.lastScanned) ? result!.lastScanned! : null;
 const fmtDate = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
