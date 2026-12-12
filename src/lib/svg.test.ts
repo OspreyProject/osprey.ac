@@ -6,13 +6,61 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {prepareSvg} from './svg.ts';
 
-test('strips scripts, foreign objects, event handlers, and javascript links', () => {
-    const svg = '<svg onload="alert(1)"><script>alert(2)</script><SCRIPT type="x">y</SCRIPT>'
-        + '<foreignObject><div>html</div></foreignObject>'
-        + '<a href="javascript:alert(3)" xlink:href=" javascript:void(0)"><rect onclick=\'x()\' onmouseover=go /></a></svg>';
+test('refuses any element, attribute, value, or markup outside the static drawing allowlist', () => {
+    const cases: [string, RegExp][] = [
+        ['<svg><script>alert(2)</script></svg>', /a <script> element/],
+        ['<svg><SCRIPT>y</SCRIPT></svg>', /a <SCRIPT> element/],
+        ['<svg><foreignObject><div>html</div></foreignObject></svg>', /a <foreignObject> element/],
+        ['<svg onload="alert(1)"></svg>', /a onload attribute on <svg>/],
+        ['<svg><rect xlink:href="#a"/></svg>', /a xlink:href attribute on <rect>/],
+        ['<svg><g x="1"></g x="1"></svg>', /a x attribute on <g>/],
+        ['<svg><rect fill=\'red\'/></svg>', /unparsed markup "fill='red'\/" in <rect>/],
+        ['<svg><rect fill="red" hidden/></svg>', /unparsed markup "hidden\/" in <rect>/],
+        ['<svg><rect fill="&#x75;rl(x)"/></svg>', /the value "&#x75;rl\(x\)" on <rect>/],
+        ['<svg><!-- note --><rect/></svg>', /a <!--> element/],
+        ['<?xml version="1.0"?><svg></svg>', /a <\?xml> element/],
+        ['<svg>< rect/></svg>', /a <> element/],
+        ['<svg><rect', /unparsed markup "<rect"/],
+    ];
 
-    // Removed links leave the spaces that separated them
-    assert.equal(prepareSvg(svg, 'p'), '<svg><a  ><rect /></a></svg>');
+    for (const [svg, reason] of cases) {
+        assert.throws(() => prepareSvg(svg, 'p'), {message: new RegExp('^Refusing to inline an SVG with ' + reason.source)}, svg);
+    }
+});
+
+// What prepareSvg emits for a hostile SVG: its output, or nothing when it refuses the file
+const emitted = (svg: string) => {
+    try {
+        return prepareSvg(svg, 'p');
+    } catch {
+        return '';
+    }
+};
+
+// Anything in the output that could run script, navigate, or load another resource
+const activeContent = /<\s*\/?\s*(script|foreignObject|iframe|object|embed|set|animate|a|image|use)\b|[\s/]on[a-z]+\s*=|href|url\(\s*(?!#)/i;
+
+test('never emits active content from scripting that filtering cannot fully remove', () => {
+    for (const svg of [
+        // A tag rebuilt once its inner copy is removed (CodeQL js/incomplete-multi-character-sanitization)
+        '<svg><scr<script></script>ipt>alert(1)</script></svg>',
+        // An end tag with trailing whitespace (CodeQL js/bad-tag-filter)
+        '<svg><script>alert(1)</script ></svg>',
+        // Event handlers after a slash or with no quotes, and a handler rebuilt by removal
+        '<svg/onload=alert(1)></svg>',
+        '<svg><rect x="1"/onclick="alert(1)"/></svg>',
+        '<svg><rect o onclick="a" nclick="alert(1)"/></svg>',
+        // Links unquoted, entity-encoded, or set by animation, and elements that load other content
+        '<svg><a href=javascript:alert(1)><rect/></a></svg>',
+        '<svg><a href="&#106;avascript:alert(1)"><rect/></a></svg>',
+        '<svg><set attributeName="href" to="javascript:alert(1)"/></svg>',
+        '<svg><image href="https://tracker.example/pixel.png"/></svg>',
+        '<svg><iframe src="https://example.com/"></iframe></svg>',
+        '<svg><path fill="url(https://tracker.example/pixel.svg#a)"/></svg>',
+        '<svg><path style="fill:url(https://tracker.example/pixel.svg#a)"/></svg>',
+    ]) {
+        assert.doesNotMatch(emitted(svg), activeContent, svg);
+    }
 });
 
 test('prefixes ids and the references to them', () => {
