@@ -185,7 +185,7 @@ export function initCheckTool(window: BrowserWindow): void {
         }
 
         // Reject local and private hosts the same way the client does
-        if (host === 'localhost' || host.endsWith('.local')) {
+        if (host === 'localhost' || host.endsWith('.local')) { // DevSkim: ignore DS162092 (refuses local hosts)
             return false;
         }
 

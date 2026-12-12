@@ -36,7 +36,7 @@ export const createWindow = (body: string, url = 'https://osprey.ac/'): TestWind
 // the window's own global scope. A function that reaches for anything outside its own body (an
 // import, a module constant) fails here even though calling it directly would work.
 export const runInline = (window: TestWindow, fn: (window: BrowserWindow) => void): void => {
-    (window as unknown as {eval: (code: string) => unknown}).eval(inlineScript(fn));
+    (window as unknown as {eval: (code: string) => unknown}).eval(inlineScript(fn)); // DevSkim: ignore DS189424 (test-only; runs this repository's own function)
 };
 
 // Lets pending promise callbacks and fetch stubs settle.

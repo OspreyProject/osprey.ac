@@ -90,10 +90,10 @@ test('the scan button is enabled only for a public http or https URL', () => {
         ['ftp://example.com', false],
         ['https://', false],
         ['https://intranet', false],
-        ['https://localhost', false],
+        ['https://localhost', false], // DevSkim: ignore DS162092 (a local host that must be refused)
         ['https://printer.local', false],
         ['https://10.0.0.1', false],
-        ['https://127.0.0.1', false],
+        ['https://127.0.0.1', false], // DevSkim: ignore DS162092 (a loopback address that must be refused)
         ['https://0.1.2.3', false],
         ['https://169.254.1.1', false],
         ['https://172.16.0.1', false],
@@ -117,7 +117,7 @@ test('the scan button is enabled only for a public http or https URL', () => {
 
 test('an invalid URL or a missing captcha stops the scan with a message', () => {
     const page = setUp();
-    type(page.window, input(page), 'https://localhost');
+    type(page.window, input(page), 'https://localhost'); // DevSkim: ignore DS162092 (a local host that must be refused)
     submit(page.window, page.el<HTMLFormElement>('scan-form'));
     assert.equal(error(page), 'Enter a full http or https URL, for example https://example.com');
 

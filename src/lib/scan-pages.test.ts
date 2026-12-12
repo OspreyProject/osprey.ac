@@ -33,12 +33,12 @@ test('derives the registrable domain of a publishable URL', () => {
 test('refuses URLs that cannot name one publishable domain', () => {
     for (const url of [
         'not a url',
-        'http://example.com/',
+        'http://example.com/', // DevSkim: ignore DS137138 (an http URL that must be refused)
         'https://login.example.com/',
         'https://someone.weebly.com/',
         'https://192.0.2.1/',
         'https://[2001:db8::1]/',
-        'https://localhost/',
+        'https://localhost/', // DevSkim: ignore DS162092 (a local host that must be refused)
         'https://com/',
         'https://exa_mple.com/',
     ]) {
