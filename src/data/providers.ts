@@ -30,8 +30,6 @@ export const providers: Provider[] = [
     {id: 'phishunt-io', name: 'Phishunt.io', icon: 'phishuntio', group: 'Threat Feeds'},
     {id: 'red-flag-domains', name: 'Red Flag Domains', icon: 'red-flag-domains', group: 'Threat Feeds'},
     {id: 'sinking-yachts', name: 'SinkingYachts', icon: 'sinking-yachts', group: 'Threat Feeds'},
-    {id: 'threatfox', name: 'THREATfox', icon: 'urlhaus', group: 'Threat Feeds'},
-    {id: 'urlhaus', name: 'URLhaus', icon: 'urlhaus', group: 'Threat Feeds'},
     {id: 'urlabuse', name: 'URLAbuse', icon: 'urlabuse', group: 'Threat Feeds'},
     {id: 'validin', name: 'Validin', icon: 'validin', group: 'Threat Feeds'}
 ];
@@ -78,8 +76,6 @@ const authoritativeSet = new Set(
         'Artists Against 419',
         'OpenPhish',
         'SinkingYachts',
-        'THREATfox',
-        'URLhaus',
         'Validin'
     ].map(normalizeName)
 );
@@ -138,14 +134,16 @@ export const summarize = (flagged: FlaggedProvider[], answered?: number): Summar
 // written when both returned phishing. A primary this table does not know, or that no listed provider
 // returned, gets no "as" clause at all.
 export const flagSentence = (results: Record<string, string[]> | null | undefined, primary: string,
-                             total: number, domain: string): string => {
+                             domain: string): string => {
+    // Both counts come from the listed providers, the ones the page shows as cards. The proxy also
+    // runs providers this site does not list, so its own total would overstate the denominator.
     const states = providers.map(p => {
         const values = results?.[p.id];
         return values && values.length && isResultState(values[0]) ? values[0] : 'failed';
     });
 
     const flagged = states.filter(state => blockingResults.includes(state)).length;
-    const opening = `${flagged} of ${total} security providers flagged ${domain}`;
+    const opening = `${flagged} of ${providers.length} security providers flagged ${domain}`;
 
     if (!isResultState(primary) || !blockingResults.includes(primary)) {
         return `${opening}.`;

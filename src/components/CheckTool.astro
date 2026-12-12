@@ -276,8 +276,6 @@ const fmtDate = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
             'Artists Against 419',
             'OpenPhish',
             'SinkingYachts',
-            'THREATfox',
-            'URLhaus',
             'Validin',
         ].map(normalizeName));
 
@@ -499,6 +497,12 @@ const fmtDate = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
                 }
 
                 if (event.type === 'result') {
+                    // The proxy also runs providers this page does not list; their results have no card
+                    // and must not count toward the summary either
+                    if (!cards.has(event.provider)) {
+                        return;
+                    }
+
                     handleResult(event.provider, event.result, seen);
 
                     if (blocking.has(event.result)) {

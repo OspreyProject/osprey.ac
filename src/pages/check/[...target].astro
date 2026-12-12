@@ -195,16 +195,11 @@ export async function getStaticPaths() {
 
 const {domain, record} = Astro.props;
 
-// The feed is untrusted, so only a plausible provider count is accepted into the page text.
-const totalCount = Number.isInteger(record.total) && record.total > 0 && record.total <= 1000
-    ? record.total
-    : providers.length;
-
 const canonicalPath = `/check/${domain}/`;
 const scannedUrl = `https://${domain}/`;
 
 const title = `Website Safety Check: Is ${domain} safe?`;
-const description = `${flagSentence(record.results, record.primary, totalCount, domain)} `
+const description = `${flagSentence(record.results, record.primary, domain)} `
     + `See which vendors reported it and when it was last checked.`;
 
 const schema = {
