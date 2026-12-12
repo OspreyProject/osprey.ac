@@ -1,6 +1,6 @@
 import {defineConfig} from 'astro/config';
 import sitemap from '@astrojs/sitemap';
-import indexnow from 'astro-indexnow';
+import indexnow from './src/integrations/indexnow.ts';
 
 // The primary landing pages we want ranked, alongside the home page.
 const primaryPages = ['/download/', '/check/', '/pricing/'];

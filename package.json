@@ -7,13 +7,12 @@
     "dev": "astro check && astro dev",
     "build": "astro check && astro build",
     "preview": "astro preview",
-    "test": "node --test src/data/providers.test.ts"
+    "test": "node --test src/data/providers.test.ts src/integrations/indexnow.test.ts"
   },
   "dependencies": {
     "@astrojs/rss": "^4.0.19",
     "@astrojs/sitemap": "^3.7.4",
     "astro": "^7.3.2",
-    "astro-indexnow": "^2.3.10",
     "tldts": "^6.1.86"
   },
   "devDependencies": {
