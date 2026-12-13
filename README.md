@@ -1,23 +1,39 @@
 # osprey.ac
 
-The Osprey website, built using Astro, deployed to GitHub Pages.
+The Osprey website, a static [Astro](https://astro.build) site hosted on GitHub Pages.
 
-## Development
+## Run it locally
 
-To run the website locally, you need to have Node.js installed. Then, follow these steps:
+You need Node.js 22.23.4 or later.
 
 ```
 npm install
 npm run dev
 ```
 
-## Security, linting, and testing
+## Check your changes
 
-Run each check from the repository root.
+```
+npx astro check
+npm test
+npm audit --audit-level=high
+```
 
-- [x] Astro type check (also run by CI on every pull request): `npx astro check`
-- [x] npm audit (high severity and above fails CI): `npm audit --audit-level=high`
-- [x] Dependency Review (blocks pull requests that introduce known-vulnerable packages): runs on pull requests only; `npm audit --audit-level=high` is the local equivalent
-- [x] DevSkim (security linting): `dotnet tool install --global Microsoft.CST.DevSkim.CLI`, then `devskim analyze -I src`
-- [x] Dependabot dependency updates: `gh api repos/OspreyProject/osprey.ac/dependabot/alerts` lists open alerts
-- [x] GitHub secret scanning: `gh api repos/OspreyProject/osprey.ac/secret-scanning/alerts` lists open alerts
+`npm test` runs the unit tests and fails if line, branch, or function coverage drops below 100%. Every module in
+`src` needs a matching `.test.ts` file. CI runs all three checks on every pull request.
+
+## Build and deploy
+
+Every push to `main` builds and deploys the site, and so does a timer every 30 minutes, which picks up newly flagged
+domains for the `/check/<domain>/` result pages. The build reads these settings from repository secrets:
+
+- `SCAN_FEED_URL` and `SCAN_FEED_TOKEN`: the scan feed used to generate the result pages. Without them, the build
+  generates no result pages.
+- `INDEXNOW_KEY`: used to submit changed pages to IndexNow. The build fails without it.
+
+A local `npm run build` therefore needs `INDEXNOW_KEY` set and submits changed pages to IndexNow, so use
+`npm run dev` for local work.
+
+## Security scanning
+
+GitHub runs CodeQL, DevSkim, Dependency Review, Dependabot, and secret scanning on the repository.
