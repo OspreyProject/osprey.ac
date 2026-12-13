@@ -1,62 +1,45 @@
 # Deploying Osprey with Microsoft Intune
 
-Intune configures the same Chromium extension policy as Group Policy; it just delivers it a different way. This guide
-covers Chrome and Edge, which is where Intune is used in practice. Firefox on Intune-managed devices is deployed with
-the files in `../firefox/`, delivered as a Win32 app or platform script rather than through Intune's browser policy
-surfaces.
+This guide covers Chrome and Edge. To deploy to Firefox on Intune-managed devices, push the files in `../firefox/` as a
+Win32 app or platform script.
 
-Use the extension ids from the main `README.md`: Chrome
-`jmnpibhfpmpfjhhkmpadlbgjnbhpjgnd`, Edge `nopglhplnghfhpniofkcopmhbjdonlgn`.
+Extension IDs: Chrome `jmnpibhfpmpfjhhkmpadlbgjnbhpjgnd`, Edge `nopglhplnghfhpniofkcopmhbjdonlgn`.
 
-## Recommended: import the Osprey ADMX
+## Import the Osprey ADMX (recommended)
 
-The `../admx/Osprey.admx` and `../admx/en-US/Osprey.adml` template gives Intune a full settings UI, the same one it
-gives on-prem Group Policy, and it covers every Osprey key for both Chrome and Edge.
+The ADMX template gives Intune a settings UI for every Osprey setting, for both Chrome and Edge.
 
-1. In the Intune admin center, go to Devices, then Configuration, then Import ADMX. Import `Osprey.admx` with its
-   `en-US/Osprey.adml`.
-2. Create a profile of type Templates, then Imported Administrative templates.
-3. The profile shows an Osprey: Browser Protection category with a Google Chrome / Chromium branch and a Microsoft Edge
-   branch. Set the keys you need, using
-   `../hardened-baseline.md` as a starting point.
+1. In the Intune admin center, go to **Devices > Configuration > Import ADMX**, and import `../admx/Osprey.admx` with
+   `../admx/en-US/Osprey.adml`.
+2. Create a profile of type **Templates > Imported Administrative templates**.
+3. Under **Osprey: Browser Protection**, set what you need in the **Google Chrome / Chromium** and **Microsoft Edge**
+   branches. The values in the other templates, such as `../windows/osprey-chrome.reg`, are a good starting point.
 4. Assign the profile to your device groups.
 
-Because the template writes to the browser's `3rdparty\extensions\<id>\policy`
-registry path, the values land in exactly the place Chrome and Edge read managed storage from, and take effect with no
-user action.
+The settings take effect without any user action.
 
 ## Force-install the extension
 
-Force-install is a browser policy, not an Osprey policy. Set it alongside the settings above.
+Force-install is a browser policy, so set it alongside the Osprey settings.
 
-For Edge, the Settings Catalog has this built in. Create a Settings Catalog profile, add Microsoft Edge, then
-Extensions, then "Control which extensions are installed silently", and add
-`nopglhplnghfhpniofkcopmhbjdonlgn;https://edge.microsoft.com/extensionwebstorebase/v1/crx`.
+- **Edge:** create a Settings Catalog profile, add **Microsoft Edge > Extensions > Control which extensions are
+  installed silently**, and add `nopglhplnghfhpniofkcopmhbjdonlgn;https://edge.microsoft.com/extensionwebstorebase/v1/crx`.
+- **Chrome:** import Google's Chrome ADMX, then under **Configure the list of force-installed apps and extensions** add
+  `jmnpibhfpmpfjhhkmpadlbgjnbhpjgnd;https://clients2.google.com/service/update2/crx`.
 
-For Chrome, the same control exists once Google's Chrome ADMX is imported, under
-"Configure the list of force-installed apps and extensions"; add
-`jmnpibhfpmpfjhhkmpadlbgjnbhpjgnd;https://clients2.google.com/service/update2/crx`.
+## Custom OMA-URI (alternative)
 
-## Alternative: custom OMA-URI
+Use this only if your tenant can't import ADMX templates.
 
-If you do not want to import ADMX, you can push each value with a custom profile (Templates, then Custom). This is more
-manual, and you must ingest the Osprey ADMX first with an ADMXInstall OMA-URI, then reference each policy by its
-generated path. The imported-ADMX method above is simpler and is preferred; use OMA-URI only where your tenant requires
-it.
-
-Ingest the template once:
-
-- OMA-URI: `./Device/Vendor/MSFT/Policy/ConfigOperations/ADMXInstall/Osprey/Policy/OspreyAdmx`
-- Data type: String
-- Value: the full contents of `../admx/Osprey.admx`
-
-Then set individual keys with OMA-URIs of the form
-`./Device/Vendor/MSFT/Policy/Config/Osprey~<category-path>~<PolicyName>`, matching the category and policy names in the
-ADMX. Confirm each generated path in
-`edge://policy` or `chrome://policy` after the first sync, because the exact path depends on the namespace and category
-names in the imported template.
+1. Ingest the template once with a custom profile (**Templates > Custom**):
+   - OMA-URI: `./Device/Vendor/MSFT/Policy/ConfigOperations/ADMXInstall/Osprey/Policy/OspreyAdmx`
+   - Data type: String
+   - Value: the full contents of `../admx/Osprey.admx`
+2. Set each setting with an OMA-URI of the form `./Device/Vendor/MSFT/Policy/Config/Osprey~<category-path>~<PolicyName>`,
+   using the category and policy names from the ADMX. The exact path depends on the imported template, so confirm it in
+   `edge://policy` or `chrome://policy` after the first sync.
 
 ## Verify
 
-On an enrolled device, open `edge://policy` or `chrome://policy`, reload policies, and filter for the extension id. Each
-Osprey key you set should show with status OK and the expected value.
+On an enrolled device, open `edge://policy` or `chrome://policy`, reload policies, and filter for the extension ID. Each
+setting should show the expected value with status OK.

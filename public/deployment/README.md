@@ -1,54 +1,64 @@
 # Osprey deployment templates
 
-This folder contains ready-to-push configuration for deploying and configuring Osprey: Browser Protection across a
-managed fleet. It covers every managed policy the extension reads, on every supported browser and operating system, so
-an administrator can deploy without hand-writing raw registry keys.
+Ready-to-push configuration for deploying Osprey: Browser Protection to managed browsers on Windows, macOS, and Linux.
+Every template carries the same example configuration. Replace the placeholders, such as `example.example` domains and
+`REPLACE-WITH-...` tokens, before you deploy.
 
-Every template embeds the same hardened example configuration. Values such as
-`example.example` domains and `REPLACE-WITH-...` tokens are placeholders you edit before pushing. For managing what
-Osprey does across a fleet, use the [Osprey Management Console](https://console.osprey.ac): the templates then only need
-to force-install the extension, and the console handles policies, dashboards, alerts, and reports per client. Plans are
-at <https://osprey.ac/pricing/>.
+Managing a fleet? With the [Osprey Management Console](https://console.osprey.ac), the templates only
+need to force-install the extension, and the console handles settings, dashboards, alerts, and reports. See
+[plans and pricing](https://osprey.ac/pricing/).
 
 ## Extension IDs
 
-The extension has a different id in each store. Use the right one for each browser family.
-
-| Store                                               | Extension id                       |
+| Store                                               | Extension ID                       |
 |-----------------------------------------------------|------------------------------------|
 | Chrome Web Store (Chrome, Chromium, Brave, Vivaldi) | `jmnpibhfpmpfjhhkmpadlbgjnbhpjgnd` |
 | Microsoft Edge Add-ons                              | `nopglhplnghfhpniofkcopmhbjdonlgn` |
-| Firefox Add-ons (AMO)                               | `osprey@foulest.net`               |
+| Firefox Add-ons                                     | `osprey@foulest.net`               |
 
-## What is here
+## Files
 
-| Path                                              | Use                                                                                                    |
-|---------------------------------------------------|--------------------------------------------------------------------------------------------------------|
-| `admx/Osprey.admx`, `admx/en-US/Osprey.adml`      | Group Policy administrative template for Chrome and Edge. Every key gets a real UI in `gpedit` / GPMC. |
-| `intune/README.md`                                | Microsoft Intune deployment for Chrome and Edge, including ADMX ingestion and force-install.           |
-| `macos/*.mobileconfig`                            | macOS configuration profiles for managed Chrome and Edge (settings plus force-install).                |
-| `macos/*.plist`                                   | A plain plist form of the Chrome extension settings for MDMs that take a custom plist.                 |
-| `linux/*.json`                                    | Linux managed-policy JSON for Chrome, Chromium, and Edge, each named for its target path.              |
-| `firefox/managed-storage/osprey@foulest.net.json` | Firefox native managed-storage manifest.                                                               |
-| `firefox/policies.json`                           | Firefox enterprise policy with the `3rdparty.Extensions` block and force-install.                      |
-| `windows/*.reg`                                   | Registry import files for Chrome, Edge, and the Firefox managed-storage pointer.                       |
-| `tamper-protection.md`                            | Why removal protection is a browser policy, not an Osprey policy.                                      |
+| Path                                              | Use                                                                    |
+|---------------------------------------------------|------------------------------------------------------------------------|
+| `admx/Osprey.admx`, `admx/en-US/Osprey.adml`      | Group Policy template for Chrome and Edge, with a UI for every setting |
+| `intune/README.md`                                | Deploying to Chrome and Edge with Microsoft Intune                     |
+| `macos/*.mobileconfig`                            | macOS profiles for Chrome and Edge (settings and force-install)        |
+| `macos/*.plist`                                   | The Chrome settings as a plain plist, for MDMs that take one           |
+| `linux/*.json`                                    | Linux policy files for Chrome, Chromium, and Edge                      |
+| `firefox/managed-storage/osprey@foulest.net.json` | Firefox managed-storage manifest                                       |
+| `firefox/policies.json`                           | Firefox enterprise policy (settings and force-install)                 |
+| `windows/*.reg`                                   | Registry files for Chrome, Edge, and the Firefox manifest location     |
+| `tamper-protection.md`                            | How to stop users from removing the extension                          |
 
-## Where each browser reads managed settings
+## Quick start
 
-Chrome, Edge, Chromium, Brave, and Vivaldi share the Chromium managed-storage model but each vendor uses its own path.
-Firefox does not read Chromium managed storage at all and needs its own manifest or policy file. Getting the path wrong
-is the most common reason a deployment silently applies on some browsers and not others, so the paths per operating
-system are listed below.
+- **Windows with Group Policy:** copy `admx/Osprey.admx` to `\\<domain>\SYSVOL\<domain>\Policies\PolicyDefinitions\`
+  and `admx/en-US/Osprey.adml` to its `en-US` subfolder, then set the policies under Computer Configuration. To test on
+  one machine, edit and import `windows/osprey-chrome.reg` or `windows/osprey-edge.reg`.
+- **Windows with Intune:** follow `intune/README.md`.
+- **macOS:** edit the matching `macos/*.mobileconfig` and deploy it through your MDM.
+- **Linux:** copy the matching `linux/*.json` file to the directory in its name, as `osprey.json`. For example,
+  `linux/chrome-etc-opt-chrome-policies-managed-osprey.json` goes to `/etc/opt/chrome/policies/managed/osprey.json`.
+- **Firefox:** deploy `firefox/managed-storage/osprey@foulest.net.json` or `firefox/policies.json` to the locations
+  below.
 
-### Chromium family managed-storage path
+The extension picks up managed settings without a restart. To confirm they applied, open `chrome://policy`,
+`edge://policy`, `brave://policy`, or `vivaldi://policy` in Chromium browsers, or `about:policies` in Firefox.
 
-For every Chromium browser the value form is identical: a `policy` key under
-`3rdparty\extensions\<extension-id>` on Windows, a preference domain
-`<browser-domain>.extensions.<extension-id>` on macOS, and a
-`3rdparty.extensions.<extension-id>` block in a managed JSON file on Linux.
+## Where each browser reads settings
 
-| Browser  | Windows registry root                        | macOS preference domain | Linux managed JSON directory        |
+Applying settings to the wrong path is the most common reason a deployment works on some browsers and not others.
+
+### Chromium browsers
+
+All Chromium browsers read the same settings, each under its own path:
+
+- **Windows:** `<registry root>\3rdparty\extensions\<extension ID>\policy`. Use `HKCU` in place of `HKLM` to test for
+  one user.
+- **macOS:** the preference domain `<domain>.extensions.<extension ID>`.
+- **Linux:** a `3rdparty.extensions.<extension ID>` block in a JSON file in the managed directory.
+
+| Browser  | Windows registry root                        | macOS domain            | Linux managed directory             |
 |----------|----------------------------------------------|-------------------------|-------------------------------------|
 | Chrome   | `HKLM\SOFTWARE\Policies\Google\Chrome`       | `com.google.Chrome`     | `/etc/opt/chrome/policies/managed/` |
 | Chromium | `HKLM\SOFTWARE\Policies\Chromium`            | `org.chromium.Chromium` | `/etc/chromium/policies/managed/`   |
@@ -56,64 +66,35 @@ For every Chromium browser the value form is identical: a `policy` key under
 | Brave    | `HKLM\SOFTWARE\Policies\BraveSoftware\Brave` | `com.brave.Browser`     | `/etc/brave/policies/managed/`      |
 | Vivaldi  | `HKLM\SOFTWARE\Policies\Vivaldi`             | `com.vivaldi.Vivaldi`   | `/etc/vivaldi/policies/managed/`    |
 
-On Windows the full key is the root above followed by
-`\3rdparty\extensions\<extension-id>\policy`. `HKCU` works in place of `HKLM` for per-user testing. Brave installs
-Osprey from the Chrome Web Store, so it uses the Chrome extension id. Vivaldi's enterprise-policy support is partial and
-varies by version; confirm applied values at `vivaldi://policy` before relying on it.
+Brave installs Osprey from the Chrome Web Store, so it uses the Chrome extension ID. Vivaldi's policy support is partial
+and varies by version, so check `vivaldi://policy` before relying on it.
 
-### Firefox managed-storage path
+### Firefox
 
-Firefox reads Osprey settings one of two ways. Both accept the same key names.
+Firefox doesn't read Chromium settings. It takes the same setting names in either of two files.
 
-Native managed-storage manifest, filename `osprey@foulest.net.json`, in this format: a `name` equal to the extension id,
-a `type` of `storage`, and a `data`
-object holding the policy values. Place it at:
+The **managed-storage manifest** (`osprey@foulest.net.json`, with `name` set to the extension ID, `type` set to
+`storage`, and the settings in `data`) goes here:
 
-| OS      | Location                                                                                                                                                  |
-|---------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Windows | Any path, pointed to by the default value of `HKLM\SOFTWARE\Mozilla\ManagedStorage\osprey@foulest.net`. See `windows/osprey-firefox-managed-storage.reg`. |
-| macOS   | `/Library/Application Support/Mozilla/ManagedStorage/osprey@foulest.net.json`                                                                             |
-| Linux   | `/usr/lib/mozilla/managed-storage/osprey@foulest.net.json` (per user: `~/.mozilla/managed-storage/`)                                                      |
+| OS      | Location                                                                                                          |
+|---------|-------------------------------------------------------------------------------------------------------------------|
+| Windows | Any path, set as the default value of `HKLM\SOFTWARE\Mozilla\ManagedStorage\osprey@foulest.net` (see `windows/osprey-firefox-managed-storage.reg`) |
+| macOS   | `/Library/Application Support/Mozilla/ManagedStorage/osprey@foulest.net.json`                                     |
+| Linux   | `/usr/lib/mozilla/managed-storage/osprey@foulest.net.json`, or `~/.mozilla/managed-storage/` for one user         |
 
-Enterprise policy file `policies.json`, using the
-`policies.3rdparty.Extensions.osprey@foulest.net` block. Place it at:
+The **enterprise policy file** (`policies.json`, with the settings under `policies.3rdparty.Extensions.osprey@foulest.net`)
+goes here:
 
-| OS      | Location                                                                                                                                                |
-|---------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Windows | `<install dir>\distribution\policies.json`, or set string values under `HKLM\SOFTWARE\Policies\Mozilla\Firefox\3rdparty\Extensions\osprey@foulest.net`. |
-| macOS   | `Firefox.app/Contents/Resources/distribution/policies.json`                                                                                             |
-| Linux   | `/etc/firefox/policies/policies.json` (or `<install dir>/distribution/policies.json`)                                                                   |
+| OS      | Location                                                                                                              |
+|---------|-----------------------------------------------------------------------------------------------------------------------|
+| Windows | `<install dir>\distribution\policies.json`, or string values under `HKLM\SOFTWARE\Policies\Mozilla\Firefox\3rdparty\Extensions\osprey@foulest.net` |
+| macOS   | `Firefox.app/Contents/Resources/distribution/policies.json`                                                           |
+| Linux   | `/etc/firefox/policies/policies.json`, or `<install dir>/distribution/policies.json`                                  |
 
-Prefer the native managed-storage manifest when you set `ManagedAllowlist`,
-`ManagedBlocklist`, or `ManagedProviderSettings`. Firefox delivers arrays and objects set through the Windows registry
-`3rdparty.Extensions` path as strings, which the extension cannot use. The native manifest preserves real types.
+Use the managed-storage manifest if you set `ManagedAllowlist`, `ManagedBlocklist`, or `ManagedProviderSettings`.
+Through the Windows registry, Firefox passes lists and objects to the extension as strings, which it can't use.
 
-## Force-install (removal protection)
+## Force-install
 
-None of the templates here can stop a user from removing the extension. That is done with the browser's own
-force-install policy, which is separate from Osprey's settings. It is documented, not shipped, in
-`tamper-protection.md`. In short:
-
-| Browser                                | Force-install policy                                                                      | Where                                         |
-|----------------------------------------|-------------------------------------------------------------------------------------------|-----------------------------------------------|
-| Chrome, Chromium, Edge, Brave, Vivaldi | `ExtensionInstallForcelist` or `ExtensionSettings` (`installation_mode: force_installed`) | Same policy root as the table above           |
-| Firefox                                | `ExtensionSettings` (`installation_mode: force_installed`, `install_url`)                 | `policies.json` (see `firefox/policies.json`) |
-
-## Quick start per platform
-
-- Windows, on-prem Active Directory: copy `admx/Osprey.admx` to
-  `\\<domain>\SYSVOL\<domain>\Policies\PolicyDefinitions\` and
-  `admx/en-US/Osprey.adml` to the `en-US` subfolder, then configure under Computer Configuration. For a fast test
-  without GPO, edit and import
-  `windows/osprey-chrome.reg` or `windows/osprey-edge.reg`.
-- Windows, Intune: follow `intune/README.md`.
-- macOS: edit and deploy the matching `macos/*.mobileconfig` through your MDM.
-- Linux: copy the matching `linux/*.json` file to the directory in its name (for example
-  `linux/chrome-etc-opt-chrome-policies-managed-osprey.json` goes to
-  `/etc/opt/chrome/policies/managed/osprey.json`).
-- Firefox: deploy `firefox/managed-storage/osprey@foulest.net.json` to the path in the Firefox table above, or deploy
-  `firefox/policies.json`.
-
-After deploying, confirm the values applied. Chromium browsers list them at
-`chrome://policy`, `edge://policy`, `brave://policy`, or `vivaldi://policy`. Firefox lists them at `about:policies` and
-`about:studies` is unrelated. The extension applies managed values with no user action and no restart.
+These templates can't stop users from removing the extension; that takes the browser's own force-install policy. The
+macOS profiles and `firefox/policies.json` already include it. See `tamper-protection.md` for the other browsers.
